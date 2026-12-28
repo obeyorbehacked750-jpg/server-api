@@ -7,7 +7,7 @@
 
 // geode
 #include <Geode/loader/Mod.hpp>
-#include <Geode/loader/Dispatch.hpp>
+#include <Geode/loader/EventExport.hpp>
 #include <Geode/utils/StringMap.hpp>
 
 #ifdef MY_MOD_ID
