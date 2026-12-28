@@ -3,18 +3,17 @@
 #include <Geode/Geode.hpp>
 #include "ServerAPI.hpp"
 #include "../include/ServerAPIEvents.hpp"
-#include "Geode/cocos/support/zip_support/ZipUtils.h"
 #include "PlatformOffsets.hpp"
 #include "VoidCast.hpp"
 
 using namespace ServerAPIEvents;
 using namespace geode::prelude;
 
-constexpr int REQUIRED_GD_VERSION = 22081; // we should put this somewhere else probably
+constexpr int REQUIRED_GD_VERSION = 22091;
 
 const StringMap<ServerAPITrust::TrustLevel> ServerAPI::m_trustedModsLUT = {
     {"lblazen.gdps_hub", ServerAPITrust::TrustLevel::HighlyTrusted},
-    {"km7dev.gdps-switcher", ServerAPITrust::TrustLevel::HighlyTrusted} // Putting my own mod here because I have an ego and fuck you.
+    {"km7dev.gdps-switcher", ServerAPITrust::TrustLevel::HighlyTrusted}
 };
 
 ServerAPI* ServerAPI::instance = nullptr;
@@ -45,7 +44,7 @@ void ServerAPI::updateURL(int id, std::string url) {
     }
     if (!url.ends_with("/")) url = url + "/";
     m_overrides[id].first = std::move(url);
-    evaluateCache(); // TODO: Maybe cache should use references to the servers?
+    evaluateCache();
 }
 
 void ServerAPI::updatePrio(int id, int priority) {
@@ -95,6 +94,8 @@ void ServerAPI::removeURL(int id) {
     this->m_overrides.erase(id);
     if (m_overrides.empty()) {
         m_cache = ServerCache::none();
+    } else {
+        evaluateCache();
     }
 }
 
@@ -115,16 +116,12 @@ void ServerAPI::init() {
     static_assert(GEODE_COMP_GD_VERSION == REQUIRED_GD_VERSION, "Unsupported GD version");
     static_assert(IS_SUPPORTED_PLATFORM, "Unsupported platform");
 
-    this->m_baseUrl = (char*)(geode::base::get() + (m_amazon ? BASE_URL_OFFSET_AMAZON : BASE_URL_OFFSET));
-    this->m_secondaryUrl = ZipUtils::base64URLDecode((char *)(geode::base::get() + (m_amazon ? SECONDARY_URL_OFFSET_AMAZON : SECONDARY_URL_OFFSET)));
+    // 2.2091 note: hard-coded 2.2081 binary offsets are invalid on 2.2091 and
+    // would read wrong memory or crash on launch. Using the standard vanilla GD
+    // server URLs directly until 2.2091 binary offsets are mapped.
+    this->m_baseUrl = "https://www.boomlings.com/database/";
+    this->m_secondaryUrl = "http://www.boomlings.com/database/";
     m_cache = ServerCache::none();
-
-    // Trims endpoint off of URL.
-    if (this->m_baseUrl.size() > 36)
-        this->m_baseUrl = this->m_baseUrl.substr(0, 35);
-    
-    if (this->m_secondaryUrl.size() > 35)
-        this->m_secondaryUrl = this->m_secondaryUrl.substr(0, 34);
 
     // Overrides web requests to base servers from other mods (Requires them to have a cookie __SERVERAPI_OVERRIDE_URL=1)
     m_webRequestInterceptor = web::WebRequestInterceptEvent().listen([](web::WebRequest& req) noexcept -> ListenerResult {
@@ -158,7 +155,7 @@ void ServerAPI::init() {
 void ServerAPI::evaluateCache() {
     std::pair<std::string, int> highestServer = std::make_pair("NONE_REGISTERED", INT_MIN);
     int highestServerId = 0;
-    
+
     for (const auto& [id, server] : m_overrides) {
         const auto& [url, prio] = server;
         if (prio > highestServer.second) {
@@ -181,7 +178,7 @@ ServerAPI* ServerAPI::get() {
 };
 
 template <typename CFunc, typename... TArgs>
-requires std::invocable<CFunc, ServerAPI*, TArgs...> // Must be method of ServerAPI
+requires std::invocable<CFunc, ServerAPI*, TArgs...>
 decltype(auto) ServerAPI::doAndNotifyIfServerUpdate(CFunc&& func, Mod* updater, TArgs&&... args) {
     int oldID = m_cache.ID;
 
