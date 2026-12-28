@@ -23,9 +23,7 @@ class $modify(CCHttpClient) {
         if (url.starts_with(baseUrl)) {
             req->setUrl(url.replace(0, baseUrl.length(), newUrl).c_str());
         } else if (url.starts_with(secondaryUrl)) {
-            // robtop please
-            // just replace this one with https
-            req->setUrl(url.replace(0, 34, newUrl).c_str());
+            req->setUrl(url.replace(0, secondaryUrl.length(), newUrl).c_str());
         }
         CCHttpClient::send(req);
     }
